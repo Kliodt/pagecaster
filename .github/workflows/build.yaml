@@ -24,7 +24,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: |
-            ghcr.io/rmitchellscott/pagecaster
+            ghcr.io/${{ github.repository }}
           tags: |
             # branch-based tags (e.g. 'main')
             type=ref,event=branch
