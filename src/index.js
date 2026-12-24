@@ -1,9 +1,4 @@
-const puppeteer = require('puppeteer');
-const { getStream } = require('puppeteer-stream');
-const { spawn } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const { PassThrough } = require('stream');
+const childProcess = require('node:child_process');
 
 class PageCaster {
   constructor() {
@@ -21,7 +16,9 @@ class PageCaster {
     this.browser = null;
     this.page = null;
     this.ffmpegProcess = null;
-    this.audioStream = null;
+    this.restartTimer = null;
+    this.retryDelay = 1000;
+    this.stopping = false;
   }
 
   validateEnvironment() {
@@ -38,6 +35,7 @@ class PageCaster {
     console.log('Starting Puppeteer browser...');
     
     try {
+      const puppeteer = require('puppeteer');
       this.browser = await puppeteer.launch({
         headless: false,  // Use non-headless for X11 display
         ignoreDefaultArgs: ['--enable-automation'],
@@ -102,64 +100,21 @@ class PageCaster {
 
   async setupWebpageAudio() {
     try {
-      console.log('Setting up webpage audio capture via PulseAudio...');
-      
-      // Wait for page to be fully loaded
-      await this.page.waitForFunction(() => document.readyState === 'complete', {timeout: 10000});
-      
-      // Check what audio elements exist and try to activate them
-      const audioInfo = await this.page.evaluate(() => {
-        // Resume audio context if it exists
-        let audioContextState = 'none';
-        if (typeof window.AudioContext !== 'undefined' || typeof window.webkitAudioContext !== 'undefined') {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          const audioContext = new AudioContextClass();
-          audioContextState = audioContext.state;
-          audioContext.resume();
+      await this.page.evaluate(() => {
+        const playMedia = () => {
+          document.querySelectorAll('audio, video').forEach(element => {
+            element.play().catch(() => {});
+          });
+        };
+        playMedia();
+        if (document.readyState !== 'complete') {
+          window.addEventListener('load', playMedia, { once: true });
         }
-        
-        // Try to play any audio/video elements
-        const audioElements = document.querySelectorAll('audio, video');
-        const elementInfo = Array.from(audioElements).map(el => ({
-          tagName: el.tagName,
-          src: el.src || el.currentSrc,
-          paused: el.paused,
-          muted: el.muted,
-          autoplay: el.autoplay
-        }));
-        
-        audioElements.forEach(el => {
-          if (el.play) {
-            el.play().catch(() => {});
-          }
-        });
-        
-        return {
-          audioContextState,
-          elementCount: audioElements.length,
-          elements: elementInfo
-        };
       });
-
-      console.log('Audio info on page:', JSON.stringify(audioInfo, null, 2));
-
-      // For webpage audio, always try to capture system audio 
-      // (some sites use Web Audio API without HTML audio elements)
-      if (audioInfo.audioContextState === 'running' || audioInfo.elementCount > 0) {
-        console.log(`Will capture browser audio via PulseAudio (AudioContext: ${audioInfo.audioContextState}, Elements: ${audioInfo.elementCount})`);
-        return {
-          type: 'stream'
-        };
-      } else {
-        console.log('No audio context or elements found, falling back to silent audio');
-        return this.setupSilentAudio();
-      }
-      
     } catch (error) {
-      console.error('Failed to setup webpage audio:', error.message);
-      console.log('Falling back to silent audio...');
-      return this.setupSilentAudio();
+      console.warn('Could not start media playback:', error.message);
     }
+    return { type: 'stream' };
   }
 
   setupIcecastAudio() {
@@ -188,32 +143,35 @@ class PageCaster {
     const audioConfig = await this.setupAudioCapture();
     const ffmpegArgs = this.buildFFmpegArgs(audioConfig);
     
-    console.log('Starting FFmpeg with args:', ffmpegArgs.join(' '));
-    
-    this.ffmpegProcess = spawn('ffmpeg', ffmpegArgs, {
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
+    this.startFFmpeg(ffmpegArgs);
+  }
 
-    this.ffmpegProcess.stdout.on('data', (data) => {
-      console.log(`FFmpeg stdout: ${data}`);
-    });
+  startFFmpeg(args) {
+    if (this.stopping) return;
 
-    this.ffmpegProcess.stderr.on('data', (data) => {
-      console.log(`FFmpeg stderr: ${data}`);
+    console.log('Starting FFmpeg...');
+    const startedAt = Date.now();
+    const ffmpeg = childProcess.spawn('ffmpeg', args, {
+      stdio: ['ignore', 'ignore', 'pipe']
     });
+    this.ffmpegProcess = ffmpeg;
+    ffmpeg.stderr.on('data', data => console.log(`FFmpeg stderr: ${data}`));
 
-    this.ffmpegProcess.on('close', (code) => {
-      console.log(`FFmpeg process exited with code ${code}`);
-      this.cleanup();
+    // A failed spawn also emits close. Schedule retries in one place only.
+    ffmpeg.on('error', error => console.error('FFmpeg process error:', error));
+    ffmpeg.once('close', (code, signal) => {
+      this.ffmpegProcess = null;
+      if (this.stopping) return;
+
+      if (Date.now() - startedAt >= 60000) this.retryDelay = 1000;
+      const delay = this.retryDelay;
+      this.retryDelay = Math.min(delay * 2, 30000);
+      console.warn(`FFmpeg exited (${signal || code}). Restarting in ${delay / 1000}s`);
+      this.restartTimer = setTimeout(() => {
+        this.restartTimer = null;
+        this.startFFmpeg(args);
+      }, delay);
     });
-
-    this.ffmpegProcess.on('error', (error) => {
-      console.error('FFmpeg process error:', error);
-      this.cleanup();
-    });
-
-    // FFmpeg handles X11 capture directly - no screenshot loop needed
-    console.log('FFmpeg started - X11 screen capture in progress...');
   }
 
   buildFFmpegArgs(audioConfig) {
@@ -261,12 +219,10 @@ class PageCaster {
   }
 
   async cleanup() {
+    this.stopping = true;
+    clearTimeout(this.restartTimer);
     console.log('Cleaning up resources...');
-    
-    if (this.audioStream) {
-      this.audioStream.destroy();
-    }
-    
+
     if (this.ffmpegProcess && !this.ffmpegProcess.killed) {
       this.ffmpegProcess.kill('SIGTERM');
     }
@@ -285,7 +241,6 @@ class PageCaster {
       console.log('Starting PageCaster...');
       console.log(`Audio source: ${this.audioSource}`);
       console.log(`Web URL: ${this.webUrl}`);
-      console.log(`RTMP URL: ${this.rtmpUrl}`);
       console.log(`Screen size: ${this.screenWidth}x${this.screenHeight}`);
       console.log(`Framerate: ${this.framerate}fps`);
       
@@ -300,22 +255,17 @@ class PageCaster {
   }
 }
 
-process.on('SIGINT', async () => {
-  console.log('\nReceived SIGINT, shutting down gracefully...');
-  if (global.pageCaster) {
-    await global.pageCaster.cleanup();
-  }
-  process.exit(0);
-});
+module.exports = PageCaster;
 
-process.on('SIGTERM', async () => {
-  console.log('\nReceived SIGTERM, shutting down gracefully...');
-  if (global.pageCaster) {
-    await global.pageCaster.cleanup();
+if (require.main === module) {
+  const pageCaster = new PageCaster();
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, async () => {
+      if (pageCaster.stopping) return;
+      console.log(`Received ${signal}, shutting down gracefully...`);
+      await pageCaster.cleanup();
+      process.exit(0);
+    });
   }
-  process.exit(0);
-});
-
-const pageCaster = new PageCaster();
-global.pageCaster = pageCaster;
-pageCaster.start();
+  pageCaster.start();
+}

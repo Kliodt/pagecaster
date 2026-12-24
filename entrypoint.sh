@@ -42,7 +42,9 @@ sleep 5
 # Verify audio setup
 echo "Checking audio devices:"
 pulseaudio --check || echo "PulseAudio not running"
-pactl info || echo "pactl failed"
+if command -v pactl >/dev/null; then
+  pactl info || echo "pactl failed"
+fi
 
 # Start the Node.js Puppeteer application
 exec node src/index.js

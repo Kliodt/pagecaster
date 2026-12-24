@@ -168,6 +168,10 @@ spec:
 
 ## Audio Source Options
 
-- **browser**: Captures audio directly from the webpage using pulseaudio
+- **browser**: Captures the PulseAudio monitor continuously, even if the page starts playing audio after streaming begins.
 - **icecast**: Uses an external Icecast stream as the audio source (maintains backward compatibility)
 - **silent**: Generates a silent audio track for video-only streaming
+
+## Reconnecting
+
+If FFmpeg exits unexpectedly, PageCaster keeps Chromium open and restarts FFmpeg with the same video and audio inputs. Retries continue indefinitely after 1, 2, 4, 8, 16 and then 30 seconds between attempts. After FFmpeg runs for at least one minute, the next retry starts after one second. Stopping PageCaster with SIGINT or SIGTERM cancels pending retries.
