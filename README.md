@@ -43,22 +43,17 @@ ghcr.io/rmitchellscott/pagecaster
 ## Docker Compose
 
 ```yaml
-version: '3.8'
-
 services:
   pagecaster:
     image: ghcr.io/rmitchellscott/pagecaster
-    deploy:
-      resources:
-        limits:
-          shm_size: 256m
+    shm_size: 256m
     environment:
-      - WEB_URL=https://weatherstar.netbymatt.com/
-      - AUDIO_SOURCE=browser  # or 'icecast' or 'silent'
-      - ICE_URL=https://radio.supercool.stream  # only needed if AUDIO_SOURCE=icecast
-      - RTMP_URL=rtmp://supercool.stream:1935/live
-      - SCREEN_HEIGHT=480
-      - SCREEN_WIDTH=854
+      WEB_URL: "https://weatherstar.netbymatt.com/"
+      AUDIO_SOURCE: "browser"  # or 'icecast' or 'silent'
+      ICE_URL: "https://radio.supercool.stream"  # only needed if AUDIO_SOURCE=icecast
+      RTMP_URL: "rtmp://supercool.stream:1935/live"
+      SCREEN_HEIGHT: "480"
+      SCREEN_WIDTH: "854"
     restart: always
 ```
 
