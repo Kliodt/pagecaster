@@ -16,7 +16,7 @@ docker run -d \
 -e RTMP_URL="rtmp://supercool.stream:1935/live" \
 -e SCREEN_HEIGHT=480 \
 -e SCREEN_WIDTH=854 \
-ghcr.io/rmitchellscott/pagecaster
+ghcr.io/kliodt/pagecaster:main
 
 # With Icecast audio stream
 docker run -d \
@@ -27,7 +27,7 @@ docker run -d \
 -e RTMP_URL="rtmp://supercool.stream:1935/live" \
 -e SCREEN_HEIGHT=480 \
 -e SCREEN_WIDTH=854 \
-ghcr.io/rmitchellscott/pagecaster
+ghcr.io/kliodt/pagecaster:main
 
 # With silent audio
 docker run -d \
@@ -37,7 +37,7 @@ docker run -d \
 -e RTMP_URL="rtmp://supercool.stream:1935/live" \
 -e SCREEN_HEIGHT=480 \
 -e SCREEN_WIDTH=854 \
-ghcr.io/rmitchellscott/pagecaster
+ghcr.io/kliodt/pagecaster:main
 ```
 
 ## Docker Compose
@@ -45,7 +45,7 @@ ghcr.io/rmitchellscott/pagecaster
 ```yaml
 services:
   pagecaster:
-    image: ghcr.io/rmitchellscott/pagecaster
+    image: ghcr.io/kliodt/pagecaster:main
     shm_size: 256m
     environment:
       WEB_URL: "https://weatherstar.netbymatt.com/"
@@ -90,7 +90,7 @@ spec:
           value: https://weatherstar.netbymatt.com/
        - name: ICE_URL
           value: https://radio.supercool.stream
-        image: ghcr.io/rmitchellscott/pagecaster
+        image: ghcr.io/kliodt/pagecaster:main
         imagePullPolicy: IfNotPresent
         name: pagecaster
         volumeMounts:
@@ -129,7 +129,7 @@ spec:
         containers:
           pagecaster:
             image:
-              repository: ghcr.io/rmitchellscott/pagecaster
+              repository: ghcr.io/kliodt/pagecaster:main
               pullPolicy: IfNotPresent
             env:
               WEB_URL: "https://weatherstar.netbymatt.com/"
