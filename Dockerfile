@@ -1,21 +1,31 @@
-FROM node:24-alpine3.21
+FROM node:24-bookworm-slim
 
-RUN apk update && \
-    apk add --no-cache \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     vim \
     chromium \
     xvfb \
     ffmpeg \
     bash \
     udev \
-    ttf-freefont \
+    fonts-freefont-ttf \
     ca-certificates \
     pulseaudio \
+    pulseaudio-utils \
     alsa-utils \
-    dbus
+    libasound2-plugins \
+    dbus \
+    vulkan-tools \
+    libvulkan1 \
+    libgl1 \
+    libegl1 \
+    libglx0 \
+    libx11-6 \
+    libxext6 \
+    libglvnd0 \
+    && rm -rf /var/lib/apt/lists/*
 
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser \
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
     PULSE_SERVER=unix:/tmp/pulse-socket
 
 # Create audio configuration

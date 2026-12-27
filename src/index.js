@@ -43,16 +43,19 @@ class PageCaster {
           '--no-sandbox',
           '--disable-setuid-sandbox',
           '--disable-dev-shm-usage',
-          '--disable-gpu',
           '--no-first-run',
           `--window-size=${this.screenWidth},${this.screenHeight}`,
           '--window-position=0,0',
           '--autoplay-policy=no-user-gesture-required',
           '--allow-running-insecure-content',
           '--disable-web-security',
-          '--disable-features=VizDisplayCompositor',
-          '--enable-features=PulseAudio',
-          '--kiosk'
+          '--kiosk',
+          
+          '--ignore-gpu-blocklist',
+          '--use-gl=angle',
+          '--use-angle=vulkan',
+          '--enable-features=Vulkan,PulseAudio',
+          '--disable-vulkan-surface'
         ],
         defaultViewport: null
       });
