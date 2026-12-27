@@ -50,6 +50,7 @@ class PageCaster {
           '--allow-running-insecure-content',
           '--disable-web-security',
           '--kiosk',
+          '--disable-translate-trigger',
           
           '--ignore-gpu-blocklist',
           '--use-gl=angle',
