@@ -203,12 +203,14 @@ class PageCaster {
         break;
     }
 
+    // todo: make this env variables e.g '-maxrate', process.env.FFMPEG_MAXRATE || '6000k',
     const outputArgs = [
       '-c:v', 'libx264',
       '-preset', this.ffmpegPreset,
       '-tune', 'zerolatency',
-      '-maxrate', '3000k',
-      '-bufsize', '6000k',
+      '-crf', '18',
+      '-maxrate', '6000k',
+      '-bufsize', '12000k',
       '-pix_fmt', 'yuv420p',
       '-r', this.framerate.toString(),  // Output framerate
       '-vsync', 'cfr',  // Constant frame rate
